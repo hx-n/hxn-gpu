@@ -28,15 +28,15 @@ jobs:
       matrix:
         include:
           - os: macos-15
-            drivers: hxn-gpu-metal:0.2.4 hxn-gpu-gles:0.3.3
+            drivers: hxn-gpu-metal:0.2.6 hxn-gpu-gles:0.3.4
             backends: metal gles
             hl: "false"
           - os: ubuntu-latest
-            drivers: hxn-gpu-vulkan:0.3.4 hxn-gpu-gles:0.3.3
+            drivers: hxn-gpu-vulkan:0.3.5 hxn-gpu-gles:0.3.4
             backends: vulkan gles
             hl: "true"
           - os: windows-latest
-            drivers: hxn-gpu-d3d12:0.2.3 hxn-gpu-gles:0.3.3
+            drivers: hxn-gpu-d3d12:0.2.4 hxn-gpu-gles:0.3.4
             backends: d3d12 gles
             hl: "true"
     env:
