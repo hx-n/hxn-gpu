@@ -43,6 +43,23 @@ private class Program {
 	}
 }
 
+/** A Metal render pipeline, and the depth state it draws with if it tests depth. **/
+private class MetalPipeline {
+	public final pipeline:hxn.gpu.metal.RenderPipeline;
+	public final depth:Null<hxn.gpu.metal.DepthState>;
+
+	public function new(pipeline:hxn.gpu.metal.RenderPipeline, depth:Null<hxn.gpu.metal.DepthState>) {
+		this.pipeline = pipeline;
+		this.depth = depth;
+	}
+
+	public function close():Void {
+		if (depth != null)
+			depth.close();
+		pipeline.close();
+	}
+}
+
 /** A window's `CAMetalLayer`, made when the surface is first configured, and the drawable of the frame being drawn. **/
 private class MetalSurface {
 	public var layer:Null<Layer>;
@@ -103,8 +120,6 @@ class MetalDriver implements Driver {
 
 	// The textures of window frames, which a layer's drawable lends and the CPU cannot read.
 	final frames = new Map<Int, Bool>();
-	// The depth state of each pipeline that tests depth, by the pipeline's id.
-	final depthStates = new Map<Int, hxn.gpu.metal.DepthState>();
 
 	public static function open(surface:Null<SurfaceTarget>):Future<Driver> {
 		return Settled.attempt(() -> (new MetalDriver(NativeDevice.systemDefault()) : Driver));
@@ -182,10 +197,10 @@ class MetalDriver implements Driver {
 			}
 		];
 		var depth = pipeline.depth;
-		pipeline.native = device.newRenderPipelineWith(program.named(pipeline.vertex.name), program.named(pipeline.fragment.name), targets, depth != null,
+		var drawn = device.newRenderPipelineWith(program.named(pipeline.vertex.name), program.named(pipeline.fragment.name), targets, depth != null,
 			depth != null ? format(depth.format) : Depth32Float, attributes, layouts);
-		if (depth != null)
-			depthStates.set(pipeline.id, device.newDepthState(@:privateAccess pipeline.depthCompare(), @:privateAccess pipeline.depthWrite()));
+		pipeline.native = new MetalPipeline(drawn,
+			depth != null ? device.newDepthState(@:privateAccess pipeline.depthCompare(), @:privateAccess pipeline.depthWrite()) : null);
 	}
 
 	public function createBindGroup(group:BindGroup):Void {
@@ -379,10 +394,10 @@ class MetalDriver implements Driver {
 			switch (command) {
 				case SetRenderPipeline(p):
 					pipeline = p;
-					encoder.setPipeline(cast p.native);
-					var depthState = depthStates.get(p.id);
-					if (depthState != null)
-						encoder.setDepthState(depthState);
+					var native:MetalPipeline = cast p.native;
+					encoder.setPipeline(native.pipeline);
+					if (native.depth != null)
+						encoder.setDepthState(native.depth);
 				case SetBindGroup(index, group):
 					groups.set(index, group);
 				case SetVertexBuffer(slot, buffer, offset):
